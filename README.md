@@ -24,25 +24,47 @@ Spec: [where it was agreed](http://127.0.0.1:3002/requests/f5c4d108-1973-4a71-a4
   `workflows/workflow-extension-drift.yaml`
 - Delivery method: `packaged_script`
 
-Create the model instance the workflow runs:
+Create the model instance the workflows run, in the swamp repo where you ask
+the router (the desk), with the swamp repos to check, separated by commas
+(`~/` is your home folder):
 
 ```bash
+swamp extension pull @puddleworks/extension-drift
 swamp model create @puddleworks/extension-drift extension-drift-model \
-  --global-arg defaultRepoDirs=<defaultRepoDirs>
+  --global-arg 'defaultRepoDirs=~/dev/puddleworks-desk,~/dev/builder-workbench'
 ```
 
-Run it:
+Run a check, which stores one result; `repoDirs` checks other repos this once:
 
 ```bash
 swamp workflow run @puddleworks/extension-drift
+swamp workflow run @puddleworks/extension-drift --input 'repoDirs=~/dev/other-repo'
+```
+
+It runs `swamp extension list` and `swamp extension outdated` with `--repo-dir`
+for each repo, all at once, and never pulls, updates or removes anything.
+`outdated` asks the registry, so swamp must be signed in; it takes about 10 s
+for a repo with 40 extensions.
+
+Ask "which extensions are out of date" or "extension drift". The recipe calls
+the read-only `latest` method, which answers from the last stored check and
+says when it ran ("Checked 2026-12-21 12:05 UTC:"), or that no check has run
+yet. Run the workflow again to refresh it: nothing runs on a schedule. While a
+check is running, `latest` waits for it to finish, so the router may give up
+on that one question.
+
+Read the last result yourself:
+
+```bash
+swamp data query 'modelName == "extension-drift-model" && name == "result"' --select content --json
 ```
 
 Test it:
 
 ```bash
 DENO=$(swamp doctor extensions --json | jq -r '.denoPath')
-$DENO check extensions/models/extension_drift.ts
-$DENO test extensions/models/extension_drift_test.ts
+$DENO check extensions/models/*.ts
+$DENO test --allow-read --allow-write --allow-env extensions/models/
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests and a publish dry run. The

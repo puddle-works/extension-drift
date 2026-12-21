@@ -36,28 +36,363 @@ export const RunArgsSchema = z.object({
 /** The inputs of one run. */
 export type RunArgs = z.infer<typeof RunArgsSchema>;
 
+/** One installed extension in one repo, with its installed and latest version and status. */
+export const ExtensionSchema = z.object({
+  name: z.string(),
+  installed: z.string(),
+  /** The registry's latest version; the installed one when current, "" when unknown. */
+  latest: z.string(),
+  status: z.enum(["behind", "current", "not-in-registry", "could-not-check"]),
+  behind: z.boolean(),
+  /** Why it could not be checked, for could-not-check. */
+  why: z.string().optional(),
+});
+/** One installed extension in one repo. */
+export type Extension = z.infer<typeof ExtensionSchema>;
+
+/** One directory's part of a result. */
+export const RepoReportSchema = z.object({
+  /** The directory as shown, with the home folder written as ~. */
+  repo: z.string(),
+  /** The directory as checked. */
+  dir: z.string(),
+  checked: z.boolean(),
+  /** Why it was not checked; "" when it was. */
+  reason: z.string(),
+  extensions: z.array(ExtensionSchema),
+  behind: z.number().int(),
+  current: z.number().int(),
+  notInRegistry: z.number().int(),
+  couldNotCheck: z.number().int(),
+});
+/** One directory's part of a result. */
+export type RepoReport = z.infer<typeof RepoReportSchema>;
+
 /**
  * One run's result. One result per run, kept as the behavior's data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry's latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp's message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is "Every installed extension is up to date." It writes nothing but its own swamp data and calls no model.
  */
 export const ResultSchema = z.object({
   args: RunArgsSchema,
-  items: z.array(z.unknown()),
+  items: z.array(RepoReportSchema),
   ranAt: z.iso.datetime(),
 });
 /** One run's result, as written to the result resource. */
 export type Result = z.infer<typeof ResultSchema>;
 
-/**
- * For each swamp repo in a list set once, report every installed extension with its installed and latest registry version, marking the ones behind, and record one result per run.
- *
- * TODO(draft): implement. Returns no items until then.
- */
-export function run(_args: RunArgs, _settings: GlobalArgs): Promise<unknown[]> {
-  return Promise.resolve([]);
+/** What `latest` writes for the recipe: the whole answer as text, and one item per line. */
+export const AnswerSchema = z.object({
+  /** The answer: "Checked … UTC:" then every line, or why there is none. */
+  text: z.string(),
+  /** One item per line; empty when nothing is behind, so the recipe says so. */
+  items: z.array(z.object({ text: z.string() })),
+  /** When the check it answers from ran; null when none has. */
+  ranAt: z.string().nullable(),
+});
+/** The answer `latest` writes. */
+export type Answer = z.infer<typeof AnswerSchema>;
+
+/** What one swamp command gave. */
+export interface SwampRun {
+  code: number;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
 }
 
-/** What the run method calls. Tests swap `run` here to check the wiring without the real behaviour. */
-export const behaviour = { run };
+/** How long one swamp command may take. */
+export const TIMEOUT_MS = 120_000;
+
+/** Run `swamp ARGV`; the runner only ever gets `extension list|outdated --repo-dir D --json`. */
+async function swamp(argv: string[], timeoutMs: number): Promise<SwampRun> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    // swamp-quality-ignore deno-command: reading installed and latest versions with swamp's own extension list and outdated commands is the purpose of this extension; arguments are passed as an array, never through a shell
+    const out = await new Deno.Command("swamp", {
+      args: argv,
+      stdin: "null",
+      stdout: "piped",
+      stderr: "piped",
+      signal,
+    }).output();
+    const d = new TextDecoder();
+    return {
+      code: out.code,
+      stdout: d.decode(out.stdout),
+      stderr: d.decode(out.stderr),
+      timedOut: false,
+    };
+  } catch (e) {
+    if (signal.aborted) {
+      return { code: -1, stdout: "", stderr: "", timedOut: true };
+    }
+    throw e;
+  }
+}
+
+/** What is at a path. */
+type Kind = "folder" | "file" | "missing";
+
+async function kind(path: string): Promise<Kind> {
+  try {
+    return (await Deno.stat(path)).isDirectory ? "folder" : "file";
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return "missing";
+    throw e;
+  }
+}
+
+function home(): string {
+  return Deno.env.get("HOME") ?? "";
+}
+
+/** What `run` and `latest` call. Tests swap these to fake swamp, the disk and HOME. */
+export const behaviour = { run, swamp, kind, home };
+
+/** The directories to check: the input when not empty, else the setting; ~ is the home folder. */
+export function repoDirsOf(
+  args: RunArgs,
+  settings: GlobalArgs,
+  homeDir: string,
+): string[] {
+  const list = args.repoDirs.trim() !== ""
+    ? args.repoDirs
+    : settings.defaultRepoDirs;
+  return list.split(",").map((s) => s.trim()).filter((s) => s !== "").map((s) =>
+    s === "~" ? homeDir : s.startsWith("~/") ? `${homeDir}/${s.slice(2)}` : s
+  );
+}
+
+/** Text with the home folder written as ~. */
+function tilde(text: string, homeDir: string): string {
+  if (homeDir === "" || homeDir === "/") return text;
+  return text.split(homeDir).join("~");
+}
+
+/** swamp's JSON answer, or null when it printed none. */
+function parsed(run: SwampRun): Record<string, unknown> | null {
+  for (const text of [run.stdout, run.stderr]) {
+    try {
+      const v = JSON.parse(text);
+      if (typeof v === "object" && v !== null && !Array.isArray(v)) {
+        return v as Record<string, unknown>;
+      }
+    } catch {
+      // not JSON; try the other stream
+    }
+  }
+  return null;
+}
+
+/** A command's answer, or why the repo can't be checked from it. */
+function answered(
+  what: string,
+  run: SwampRun,
+): { ok: true; data: Record<string, unknown> } | { ok: false; why: string } {
+  if (run.timedOut) {
+    return {
+      ok: false,
+      why: `swamp extension ${what} did not answer within ${
+        TIMEOUT_MS / 1000
+      } s`,
+    };
+  }
+  const data = parsed(run);
+  if (data === null) {
+    const said =
+      (run.stderr.trim() || run.stdout.trim() || `exit code ${run.code}`).split(
+        "\n",
+      )[0];
+    return { ok: false, why: `swamp extension ${what} failed: ${said}` };
+  }
+  if (typeof data.error === "string") {
+    return /^Not a swamp repository/.test(data.error)
+      ? { ok: false, why: "it is not a swamp repo" }
+      : { ok: false, why: data.error };
+  }
+  return { ok: true, data };
+}
+
+function str(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
+function list(data: Record<string, unknown>): Array<Record<string, unknown>> {
+  return Array.isArray(data.extensions)
+    ? data.extensions.filter((e): e is Record<string, unknown> =>
+      typeof e === "object" && e !== null
+    )
+    : [];
+}
+
+/** Check one directory. */
+async function checkOne(dir: string, homeDir: string): Promise<RepoReport> {
+  const repo = tilde(dir, homeDir);
+  const report = (
+    checked: boolean,
+    reason: string,
+    extensions: Extension[] = [],
+  ): RepoReport => ({
+    repo,
+    dir,
+    checked,
+    reason: tilde(reason, homeDir),
+    extensions,
+    behind: extensions.filter((e) => e.status === "behind").length,
+    current: extensions.filter((e) => e.status === "current").length,
+    notInRegistry:
+      extensions.filter((e) => e.status === "not-in-registry").length,
+    couldNotCheck:
+      extensions.filter((e) => e.status === "could-not-check").length,
+  });
+  const k = await behaviour.kind(dir);
+  if (k === "missing") return report(false, "the folder does not exist");
+  if (k === "file") return report(false, "it is not a folder");
+  const [listed, outdated] = await Promise.all(
+    (["list", "outdated"] as const).map(async (what) =>
+      answered(
+        what,
+        await behaviour.swamp(
+          ["extension", what, "--repo-dir", dir, "--json"],
+          TIMEOUT_MS,
+        ),
+      )
+    ),
+  );
+  if (!listed.ok) return report(false, listed.why);
+  if (!outdated.ok) return report(false, outdated.why);
+  const statuses = new Map(list(outdated.data).map((s) => [str(s.name), s]));
+  const installed = list(listed.data).map((e) => ({
+    name: str(e.name),
+    version: str(e.version),
+  }));
+  for (const [name, s] of statuses) {
+    if (!installed.some((e) => e.name === name)) {
+      installed.push({ name, version: str(s.installedVersion) });
+    }
+  }
+  const extensions = installed.map(({ name, version }): Extension => {
+    const s = statuses.get(name);
+    switch (s?.status) {
+      case "update_available":
+        return {
+          name,
+          installed: version,
+          latest: str(s.latestVersion),
+          status: "behind",
+          behind: true,
+        };
+      case "not_found":
+        return {
+          name,
+          installed: version,
+          latest: "",
+          status: "not-in-registry",
+          behind: false,
+        };
+      case "failed":
+        return {
+          name,
+          installed: version,
+          latest: "",
+          status: "could-not-check",
+          behind: false,
+          why: tilde(
+            str(s.error) || str(s.message) || "swamp could not check it",
+            homeDir,
+          ),
+        };
+      default:
+        return {
+          name,
+          installed: version,
+          latest: version,
+          status: "current",
+          behind: false,
+        };
+    }
+  });
+  if (
+    extensions.length > 0 &&
+    extensions.every((e) => e.status === "could-not-check")
+  ) {
+    return report(
+      false,
+      `swamp could not check any extension: ${extensions[0].why}`,
+    );
+  }
+  return report(true, "", extensions);
+}
+
+/**
+ * For each swamp repo in a list set once, report every installed extension with its installed and latest registry version, marking the ones behind, and record one result per run.
+ */
+export async function run(
+  args: RunArgs,
+  settings: GlobalArgs,
+): Promise<RepoReport[]> {
+  const homeDir = behaviour.home();
+  return await Promise.all(
+    repoDirsOf(args, settings, homeDir).map((dir) => checkOne(dir, homeDir)),
+  );
+}
+
+/**
+ * The answer's lines: each extension behind, each not in the registry, each
+ * that could not be checked, then how many are current per checked repo, then
+ * each repo not checked. None at all when every repo was checked and all are current.
+ */
+export function lines(items: RepoReport[]): string[] {
+  const checked = items.filter((r) => r.checked);
+  const each = (
+    status: Extension["status"],
+    line: (r: RepoReport, e: Extension) => string,
+  ) =>
+    checked.flatMap((r) =>
+      r.extensions.filter((e) => e.status === status).map((e) => line(r, e))
+    );
+  const problems = [
+    ...each(
+      "behind",
+      (r, e) => `${r.repo}: ${e.name} ${e.installed} -> ${e.latest}`,
+    ),
+    ...each(
+      "not-in-registry",
+      (r, e) => `${r.repo}: ${e.name} ${e.installed} is not in the registry`,
+    ),
+    ...each(
+      "could-not-check",
+      (r, e) => `${r.repo}: could not check ${e.name}, ${e.why ?? ""}`,
+    ),
+  ];
+  const notChecked = items.filter((r) => !r.checked).map((r) =>
+    `${r.repo}: not checked, ${r.reason}`
+  );
+  if (problems.length === 0 && notChecked.length === 0) return [];
+  return [
+    ...problems,
+    ...checked.map((r) => `${r.repo}: ${r.current} current`),
+    ...notChecked,
+  ];
+}
+
+/** The text shown when no check has been stored yet. */
+export const NO_CHECK =
+  "No check has run yet: run swamp workflow run @puddleworks/extension-drift.";
+
+/** The recipe's answer from a stored result (or null when there is none). */
+export function answerOf(stored: unknown): Answer {
+  const result = ResultSchema.safeParse(stored);
+  if (!result.success) {
+    return { text: NO_CHECK, items: [{ text: NO_CHECK }], ranAt: null };
+  }
+  const out = lines(result.data.items);
+  const at = result.data.ranAt.slice(0, 16).replace("T", " ");
+  return {
+    text: out.length === 0 ? "" : [`Checked ${at} UTC:`, ...out].join("\n"),
+    items: out.map((text) => ({ text })),
+    ranAt: result.data.ranAt,
+  };
+}
 
 interface MethodContext {
   globalArgs: GlobalArgs;
@@ -66,9 +401,13 @@ interface MethodContext {
     name: string,
     data: Record<string, unknown>,
   ) => Promise<{ name: string }>;
+  readResource?: (name: string) => Promise<Record<string, unknown> | null>;
 }
 
-/** The `@puddleworks/extension-drift` model: one `run` method that writes one result. */
+/** Arguments for `latest`: none. */
+export const LatestArgsSchema = z.object({});
+
+/** The `@puddleworks/extension-drift` model: `run` checks and records; the read-only `latest` answers from the last check. */
 export const model = {
   type: "@puddleworks/extension-drift",
   version: "2026.12.21.1",
@@ -81,6 +420,13 @@ export const model = {
       lifetime: "infinite" as const,
       garbageCollection: 20,
     },
+    answer: {
+      description:
+        "The recipe's answer from the latest stored result: the text (when it ran, then every line), one item per line (none when every repo was checked and nothing is behind, so the recipe says Every installed extension is up to date.), or that no check has run yet.",
+      schema: AnswerSchema,
+      lifetime: "infinite" as const,
+      garbageCollection: 5,
+    },
   },
   methods: {
     run: {
@@ -91,6 +437,17 @@ export const model = {
         const items = await behaviour.run(args, context.globalArgs);
         const result: Result = { args, items, ranAt: new Date().toISOString() };
         const handle = await context.writeResource("result", "result", result);
+        return { dataHandles: [handle] };
+      },
+    },
+    latest: {
+      description:
+        "Read-only: answer from the latest stored result, with when it ran, or say that no check has run yet. Starts no swamp command and writes only its answer. The recipe calls this.",
+      arguments: LatestArgsSchema,
+      execute: async (_args: Record<string, never>, context: MethodContext) => {
+        const stored = (await context.readResource?.("result")) ?? null;
+        const answer = answerOf(stored);
+        const handle = await context.writeResource("answer", "answer", answer);
         return { dataHandles: [handle] };
       },
     },
