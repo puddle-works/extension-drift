@@ -1,0 +1,17 @@
+{"extension":"@puddleworks/extension-drift","version":"2026.12.21.1","reviewedAt":"2026-12-21T16:02:51Z","dimensions":[
+{"id":"credentials-secrets","verdict":"pass","note":"Carried from round 1: no secrets, vault reads or tokens. The new program parameter of swamp() is only passed by tests; run always uses swamp with extension list|outdated argv."},
+{"id":"logging-quality","verdict":"pass","note":"tilde() now replaces home only at the end of the text or before /, a space or ' \" , : ; ), so $HOME2/x stays as it is (R3 test). Reasons, including the new stat-error reason, are shown with ~. Low L1: home before . ] or a backtick is not shortened (cosmetic)."},
+{"id":"error-handling","verdict":"pass","note":"R1 fixed: any error from kind() is a not-checked reason (could not read the folder: message), and the other folders are still checked; tests cover real NotADirectory and stubbed PermissionDenied. R2 fixed: timedOut is signal.aborted on the resolved path (real sleep test), and a program that cannot start returns code -1 with its message, which answered() turns into a not-checked reason."},
+{"id":"testing-completeness","verdict":"pass","note":"5 new tests (R1 x2, R2 with a real killed process, R3, spawn failure). make test at 5e2d0e8: 29 passed, 0 failed. The timeout is no longer tested only on the fake. The spawn-failure test checks swamp()'s return; the mapping to a reason is the existing answered() path."},
+{"id":"idempotency-resilience","verdict":"pass","note":"Round 1's exception (R1, a stat error failing the whole run) is fixed: one folder's error no longer rejects the Promise.all. Otherwise carried from round 1: read-only, a new result version per run."},
+{"id":"api-contracts","verdict":"pass","note":"The SwampRun contract is unchanged; timedOut now matches what Deno does (an aborted Command resolves with SIGTERM). List and outdated parsing are unchanged, carried from round 1."},
+{"id":"resource-management","verdict":"pass","note":"Still stdin null, piped output and a 120 s AbortSignal. A process killed by its timeout is now reported as a timeout. A failure to start is caught and nothing is left open."},
+{"id":"published-surface-hygiene","verdict":"pass","note":"--allow-run is added consistently to the Makefile, the README Test it command, ci.yml's test step and the dry run's tests input; it is test-only. The deno-command acceptance (inline, line 154) is still matched in the quality record for 5e2d0e8. Manifest unchanged."},
+{"id":"schema-strictness","verdict":"pass","note":"Carried from round 1: no schema changed in this diff."},
+{"id":"lifetime-gc","verdict":"pass","note":"Carried from round 1: result infinite/20, answer infinite/5; not touched."},
+{"id":"crud-completeness","verdict":"na","note":"Carried from round 1: a read-only audit with no external resource to create, update or delete."},
+{"id":"preflight-checks","verdict":"pass","note":"The stat preflight now turns every error it cannot classify into a reason, instead of throwing. Missing and file are as before."},
+{"id":"instance-names","verdict":"pass","note":"Carried from round 1: fixed names result and answer; not touched."},
+{"id":"data-access","verdict":"pass","note":"Carried from round 1: latest reads result through context.readResource; no .swamp file is read; not touched."},
+{"id":"version-upgrades","verdict":"na","note":"Carried from round 1: first release, 2026.12.21.1."}
+]}
