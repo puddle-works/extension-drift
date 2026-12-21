@@ -3,7 +3,27 @@
  *
  * For each swamp repo in a list set once, report every installed extension with its installed and latest registry version, marking the ones behind, and record one result per run.
  *
- * Output: One result per run, kept as the behavior's data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry's latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp's message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is "Every installed extension is up to date." It writes nothing but its own swamp data and calls no model.
+ * Output: One result per run, kept as the behavior's data so later runs can be
+ * compared: when it ran, and for each directory checked (the repoDirs input,
+ * or the defaultRepoDirs setting when it is empty), in the order given, either
+ * checked, with every installed extension (name, installed version, the
+ * registry's latest version, and behind true or false), the number behind, the
+ * number current and the number not in the registry, or not checked, with why
+ * (the folder does not exist, it is not a swamp repo, or swamp could not read
+ * its extensions or the registry, with swamp's message), while the other
+ * directories are still checked. Behind means swamp extension outdated lists
+ * an update for it; an installed extension the registry does not list is not
+ * in the registry, counted apart from behind and current; an extension pinned
+ * on purpose is reported like any other; versions come from swamp extension
+ * list and swamp extension outdated with --repo-dir, never from .swamp files,
+ * and nothing is pulled, updated or removed. It also gives one text line per
+ * extension that is behind (repo, name, installed and latest version), then
+ * one line per extension not in the registry, then one line per checked repo
+ * with how many are current, then one line per repo not checked with why,
+ * which is what the recipe shows; when every repo was checked and nothing is
+ * behind or not in the registry, there are no lines at all and the answer is
+ * "Every installed extension is up to date." It writes nothing but its own
+ * swamp data and calls no model.
  *
  * Out of scope:
  * - Pulling, updating or removing any extension
@@ -69,7 +89,27 @@ export const RepoReportSchema = z.object({
 export type RepoReport = z.infer<typeof RepoReportSchema>;
 
 /**
- * One run's result. One result per run, kept as the behavior's data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry's latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp's message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is "Every installed extension is up to date." It writes nothing but its own swamp data and calls no model.
+ * One run's result. One result per run, kept as the behavior's data so later
+ * runs can be compared: when it ran, and for each directory checked (the
+ * repoDirs input, or the defaultRepoDirs setting when it is empty), in the
+ * order given, either checked, with every installed extension (name, installed
+ * version, the registry's latest version, and behind true or false), the
+ * number behind, the number current and the number not in the registry, or not
+ * checked, with why (the folder does not exist, it is not a swamp repo, or
+ * swamp could not read its extensions or the registry, with swamp's message),
+ * while the other directories are still checked. Behind means swamp extension
+ * outdated lists an update for it; an installed extension the registry does
+ * not list is not in the registry, counted apart from behind and current; an
+ * extension pinned on purpose is reported like any other; versions come from
+ * swamp extension list and swamp extension outdated with --repo-dir, never
+ * from .swamp files, and nothing is pulled, updated or removed. It also gives
+ * one text line per extension that is behind (repo, name, installed and latest
+ * version), then one line per extension not in the registry, then one line per
+ * checked repo with how many are current, then one line per repo not checked
+ * with why, which is what the recipe shows; when every repo was checked and
+ * nothing is behind or not in the registry, there are no lines at all and the
+ * answer is "Every installed extension is up to date." It writes nothing but
+ * its own swamp data and calls no model.
  */
 export const ResultSchema = z.object({
   args: RunArgsSchema,
@@ -415,7 +455,29 @@ export const model = {
   resources: {
     result: {
       description:
-        "One result per run, kept as the behavior's data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry's latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp's message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is \"Every installed extension is up to date.\" It writes nothing but its own swamp data and calls no model.",
+        "One result per run, kept as the behavior's data so later runs can be " +
+        "compared: when it ran, and for each directory checked (the repoDirs " +
+        "input, or the defaultRepoDirs setting when it is empty), in the order " +
+        "given, either checked, with every installed extension (name, installed" +
+        " version, the registry's latest version, and behind true or false), " +
+        "the number behind, the number current and the number not in the " +
+        "registry, or not checked, with why (the folder does not exist, it is " +
+        "not a swamp repo, or swamp could not read its extensions or the " +
+        "registry, with swamp's message), while the other directories are still" +
+        " checked. Behind means swamp extension outdated lists an update for " +
+        "it; an installed extension the registry does not list is not in the " +
+        "registry, counted apart from behind and current; an extension pinned " +
+        "on purpose is reported like any other; versions come from swamp " +
+        "extension list and swamp extension outdated with --repo-dir, never " +
+        "from .swamp files, and nothing is pulled, updated or removed. It also " +
+        "gives one text line per extension that is behind (repo, name, " +
+        "installed and latest version), then one line per extension not in the " +
+        "registry, then one line per checked repo with how many are current, " +
+        "then one line per repo not checked with why, which is what the recipe " +
+        "shows; when every repo was checked and nothing is behind or not in the" +
+        ' registry, there are no lines at all and the answer is "Every ' +
+        'installed extension is up to date." It writes nothing but its own ' +
+        "swamp data and calls no model.",
       schema: ResultSchema,
       lifetime: "infinite" as const,
       garbageCollection: 20,
