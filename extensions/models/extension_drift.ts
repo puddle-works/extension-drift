@@ -143,11 +143,15 @@ export interface SwampRun {
 export const TIMEOUT_MS = 120_000;
 
 /** Run `swamp ARGV`; the runner only ever gets `extension list|outdated --repo-dir D --json`. */
-async function swamp(argv: string[], timeoutMs: number): Promise<SwampRun> {
+async function swamp(
+  argv: string[],
+  timeoutMs: number,
+  program = "swamp",
+): Promise<SwampRun> {
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     // swamp-quality-ignore deno-command: reading installed and latest versions with swamp's own extension list and outdated commands is the purpose of this extension; arguments are passed as an array, never through a shell
-    const out = await new Deno.Command("swamp", {
+    const out = await new Deno.Command(program, {
       args: argv,
       stdin: "null",
       stdout: "piped",
@@ -159,13 +163,13 @@ async function swamp(argv: string[], timeoutMs: number): Promise<SwampRun> {
       code: out.code,
       stdout: d.decode(out.stdout),
       stderr: d.decode(out.stderr),
-      timedOut: false,
+      // an aborted command resolves (killed by SIGTERM) rather than throwing
+      timedOut: signal.aborted,
     };
   } catch (e) {
-    if (signal.aborted) {
-      return { code: -1, stdout: "", stderr: "", timedOut: true };
-    }
-    throw e;
+    // swamp could not be started (not on PATH, say): the repo is not checked
+    const message = e instanceof Error ? e.message : String(e);
+    return { code: -1, stdout: "", stderr: message, timedOut: signal.aborted };
   }
 }
 
@@ -205,7 +209,8 @@ export function repoDirsOf(
 /** Text with the home folder written as ~. */
 function tilde(text: string, homeDir: string): string {
   if (homeDir === "" || homeDir === "/") return text;
-  return text.split(homeDir).join("~");
+  const home = homeDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`${home}(?=$|[/\\s'",:;)])`, "g"), "~");
 }
 
 /** swamp's JSON answer, or null when it printed none. */
@@ -284,7 +289,17 @@ async function checkOne(dir: string, homeDir: string): Promise<RepoReport> {
     couldNotCheck:
       extensions.filter((e) => e.status === "could-not-check").length,
   });
-  const k = await behaviour.kind(dir);
+  let k: Kind;
+  try {
+    k = await behaviour.kind(dir);
+  } catch (e) {
+    return report(
+      false,
+      `could not read the folder: ${
+        e instanceof Error ? e.message : String(e)
+      }`,
+    );
+  }
   if (k === "missing") return report(false, "the folder does not exist");
   if (k === "file") return report(false, "it is not a folder");
   const [listed, outdated] = await Promise.all(

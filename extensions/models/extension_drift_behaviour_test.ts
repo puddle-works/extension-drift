@@ -553,3 +553,70 @@ async function renderRecipe(answer: Record<string, unknown>): Promise<string> {
   ).join("\n");
   return fill(tag.template, { ...answer, count, lines });
 }
+
+Deno.test("R1: a folder swamp can't stat (a path under a file) is not checked, and the others still are", async () => {
+  const tmp = await Deno.makeTempDir();
+  try {
+    await Deno.writeTextFile(`${tmp}/notes`, "x");
+    const fake = fakeSwamp({ [BENCH]: { installed: many(1), outdated: [] } });
+    using _s = stub(behaviour, "swamp", fake.fn);
+    using _h = stub(behaviour, "home", () => HOME);
+    const realKind = behaviour.kind;
+    using _k = stub(
+      behaviour,
+      "kind",
+      (dir: string) =>
+        dir === BENCH ? Promise.resolve("folder" as const) : realKind(dir),
+    );
+    const items = await run(RunArgsSchema.parse({}), {
+      defaultRepoDirs: `${tmp}/notes/x,~/dev/bench`,
+    });
+    assertEquals(items.map((i) => i.checked), [false, true]);
+    assertMatch(items[0].reason, /^could not read the folder: /);
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
+  }
+});
+
+Deno.test("R1: any other error reading a folder is a reason, not a failed run", async () => {
+  using _s = stub(behaviour, "swamp", fakeSwamp({}).fn);
+  using _h = stub(behaviour, "home", () => HOME);
+  using _k = stub(
+    behaviour,
+    "kind",
+    () =>
+      Promise.reject(
+        new Deno.errors.PermissionDenied(
+          `Permission denied: ${HOME}/dev/locked`,
+        ),
+      ),
+  );
+  const items = await run(RunArgsSchema.parse({}), {
+    defaultRepoDirs: "~/dev/locked",
+  });
+  assertEquals(items[0].checked, false);
+  assertEquals(
+    items[0].reason,
+    "could not read the folder: Permission denied: ~/dev/locked",
+  );
+});
+
+Deno.test("R2: a command killed by its timeout is reported as not answering in time", async () => {
+  const out = await behaviour.swamp(["5"], 100, "sleep");
+  assertEquals(out.timedOut, true);
+});
+
+Deno.test("R3: only the home folder itself is written as ~, not a longer name that starts the same", async () => {
+  const { items } = await check({}, `${HOME}2/x,${HOME}/dev/y`);
+  assertEquals(items.map((i) => i.repo), [`${HOME}2/x`, "~/dev/y"]);
+});
+
+Deno.test("a swamp that can't be started is a reason, not a failed run", async () => {
+  const out = await behaviour.swamp(
+    ["--version"],
+    1000,
+    "no-such-program-for-extension-drift",
+  );
+  assertEquals(out.timedOut, false);
+  assert(out.stderr.length > 0);
+});

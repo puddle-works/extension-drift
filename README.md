@@ -64,7 +64,7 @@ Test it:
 ```bash
 DENO=$(swamp doctor extensions --json | jq -r '.denoPath')
 $DENO check extensions/models/*.ts
-$DENO test --allow-read --allow-write --allow-env extensions/models/
+$DENO test --allow-read --allow-write --allow-env --allow-run extensions/models/
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests and a publish dry run. The

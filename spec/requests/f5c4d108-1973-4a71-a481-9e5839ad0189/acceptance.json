@@ -1,0 +1,7 @@
+{"criteria":[
+{"id":"AC1","tests":["AC1: each extension behind is listed per repo with installed and latest","a pinned extension is reported behind like any other","F2: with more than 20 lines the whole answer is one text, ending with the repo not checked","the latest method reads the stored result, writes only its answer and starts no swamp"]},
+{"id":"AC2","tests":["AC2: current extensions are counted per repo, not listed, but kept in the record"]},
+{"id":"AC3","tests":["AC3: a missing folder, a file and a folder that is not a swamp repo are not checked, the rest are","when swamp can't read the registry for a repo it is not checked with swamp's message, and the others are","a repo with nothing installed counts 0 current"]},
+{"id":"AC4","tests":["AC4: nothing behind in any repo gives no lines, and the recipe answers the agreed sentence"]},
+{"id":"AC5","tests":["AC5: only swamp extension list and outdated are ever run, read-only, with --repo-dir and --json"],"manual":{"check":"Installed versions before and after a real run: swamp extension list --repo-dir R --json for ~/dev/builder-workbench and ~/dev/puddleworks-desk, compared with ~/.factory-build/f5c4d108-1973-4a71-a481-9e5839ad0189/before-*.json (taken 15:29). builder-workbench is identical. The desk's 38 extensions are identical; the only change is @puddleworks/deno-permission-probe 2026.12.18.1, added at 15:47:22 by another build after the commit and the run. The code passes only extension list or outdated argv.","by":"independent reviewer","passed":true}}
+]}
