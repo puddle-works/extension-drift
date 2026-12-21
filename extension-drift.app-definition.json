@@ -1,0 +1,13 @@
+{
+  "apiVersion": "puddleworks.dev/app-definition/v1",
+  "kind": "AppDefinition",
+  "extension": "@puddleworks/extension-drift",
+  "workflow": "@puddleworks/extension-drift",
+  "settings": [
+    {
+      "name": "defaultRepoDirs",
+      "description": "The swamp repo directories checked when a run gives no repoDirs, separated by commas; a leading ~/ is your home folder. Default ~/dev/puddleworks-desk,~/dev/builder-workbench.",
+      "sensitive": false
+    }
+  ]
+}

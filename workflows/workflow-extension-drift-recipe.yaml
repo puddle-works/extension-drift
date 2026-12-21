@@ -1,0 +1,30 @@
+id: c0641b7b-32f9-4d7b-aa7e-4855afc71542
+name: "@puddleworks/extension-drift-recipe"
+description: "Answer the phrases agreed for extension-drift."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"extension-drift","extension":"@puddleworks/extension-drift","pattern":"^(?:which extensions are out of date|extension drift)(?: ?[?.!]+)?$","dataName":"result","inputs":{},"each":{"path":"items","line":"{TODO_field_of_each_item}"},"template":"One result per run, kept as the behavior''s data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry''s latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp''s message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is \"Every installed extension is up to date.\" It writes nothing but its own swamp data and calls no model.\n{lines}","empty":"Every installed extension is up to date.","source":{"url":"http://127.0.0.1:3002/requests/f5c4d108-1973-4a71-a481-9e5839ad0189","version":1}}'
+
+inputs:
+  type: object
+  properties: {}
+  required: []
+
+jobs:
+  - name: main
+    description: "Run extension-drift once for a phrase agreed for it."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One result per run, kept as the behavior's data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry's latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp's message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is \"Every installed extension is up to date.\" It writes nothing but its own swamp data and calls no model."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: extension-drift-model
+          methodName: run
+          inputs: {}

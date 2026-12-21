@@ -77,3 +77,96 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# extension-drift
+
+Installed extension drift audit. Built by puddleworks-factory from the app spec `extension-drift`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/f5c4d108-1973-4a71-a481-9e5839ad0189), version 1, hash `0cd98df61f035713a3d477b1259dc3614cd12f659824811956a0561906c3bd0c`.
+
+## Bounded purpose
+
+For each swamp repo in a list set once, report every installed extension with its installed and latest registry version, marking the ones behind, and record one result per run.
+
+## Inputs (the run form)
+
+- `repoDirs` (string, empty) — The swamp repo directories to check this run, separated by commas; a leading ~/ is your home folder. Empty uses the defaultRepoDirs setting.
+
+## Settings (set once per model instance)
+
+- `defaultRepoDirs` — The swamp repo directories checked when a run gives no repoDirs, separated by commas; a leading ~/ is your home folder. Default ~/dev/puddleworks-desk,~/dev/builder-workbench.
+
+## Output
+
+One result per run, kept as the behavior's data so later runs can be compared: when it ran, and for each directory checked (the repoDirs input, or the defaultRepoDirs setting when it is empty), in the order given, either checked, with every installed extension (name, installed version, the registry's latest version, and behind true or false), the number behind, the number current and the number not in the registry, or not checked, with why (the folder does not exist, it is not a swamp repo, or swamp could not read its extensions or the registry, with swamp's message), while the other directories are still checked. Behind means swamp extension outdated lists an update for it; an installed extension the registry does not list is not in the registry, counted apart from behind and current; an extension pinned on purpose is reported like any other; versions come from swamp extension list and swamp extension outdated with --repo-dir, never from .swamp files, and nothing is pulled, updated or removed. It also gives one text line per extension that is behind (repo, name, installed and latest version), then one line per extension not in the registry, then one line per checked repo with how many are current, then one line per repo not checked with why, which is what the recipe shows; when every repo was checked and nothing is behind or not in the registry, there are no lines at all and the answer is "Every installed extension is up to date." It writes nothing but its own swamp data and calls no model.
+
+## Out of scope
+
+- Pulling, updating or removing any extension
+- Deprecations, renames and upgrade PRs (a separate request)
+- The swamp binary's own version
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/extension_drift.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/extension_drift_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+## Recipe
+
+These phrases were agreed for this app:
+
+- "which extensions are out of date": Per swamp repo, each installed extension that is behind the registry with its installed and latest versions, then how many are current, then any repo not checked and why.
+- "extension drift": The same.
+
+`workflows/workflow-extension-drift-recipe.yaml` sends them to `run`. To finish it:
+
+1. In its `puddlerouterRecipe` tag, set `each.line` to one line of the answer,
+   using fields of each item in `items`, like `{title}`, and make
+   `template` read as the answer should.
+2. You may widen `pattern`, but must not drop an example phrase.
+3. Readiness checks each phrase, and the build result reports how each went.
+
+A recipe calls one method, and has 10 s to answer before the router gives up on it.
+
+- If the entry point ends up with several steps, keep one method that does them
+  all by calling the code directly, and point the recipe at it. Never start
+  `swamp` on the same instance from a method: it waits on its own lock until it
+  fails.
+- If that takes too long, or a step belongs to another extension, add a method
+  that answers from the latest stored result (`context.readResource`), starts
+  nothing new, and says so when nothing has run yet. In the recipe workflow, set
+  `methodName`, and `dataName`, `each` and `template` to fit it.
+- If it needs free text, no recipe can call it: delete the file, take it out of
+  the manifest's `workflows:` and remove the manifest's `puddlerouter-recipe` label.
+  Readiness says so, and no example is reported.
+
+If the recipe's method changes nothing at all, add `effects-read` to the
+manifest's labels: the recipe then answers without asking first, and readiness
+runs it to time it. Otherwise readiness doesn't run it, so time it yourself on
+something safe.
+
+Whoever installs it needs the model instance `extension-drift-model` with its settings set.
+A collective other than `@puddleworks` also needs an `allow:` entry in their
+`puddlerouter.yaml`.
+
+<!-- END puddleworks-factory app section -->

@@ -1,0 +1,94 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "f5c4d108-1973-4a71-a481-9e5839ad0189",
+    "title": "Installed extension drift audit",
+    "initialDescription": "Compare installed extension versions and behavior typeVersions in one or more repos with the registry.\n\nDredge found this in 6 agent sessions (Amp and Claude Code) and suggests a behavior named @puddleworks/extension-drift. Scores out of 10: swampability 7.4, fun 4.4, enterprisiness 6.3. Same version comparison across different repo sets..\n\nAmp (6):\n- https://ampcode.com/threads/T-01a1bba4-1968-711b-b621-8b50efc0b816\n- https://ampcode.com/threads/T-01a1bfcb-fd14-7158-9e2d-c10828d61a42\n- https://ampcode.com/threads/T-01a1e4be-112d-72dd-857c-606d7eede8d6\n- https://ampcode.com/threads/T-01a20809-52b8-77e0-b648-5b6c06a507de\n- https://ampcode.com/threads/T-01a1cb50-a16e-75f9-a338-856348c53e59\n- https://ampcode.com/threads/T-01a1bba4-1968-711b-b621-8b50efc0b816\nClaude Code (1):\n- (local session link removed)",
+    "currentProcess": "Done by hand in Amp and Claude Code sessions today. Commands seen:\n- swamp extension pull @puddleworks/capture\n- swamp extension update @puddleworks/puddleworks-factory\n- swamp extension pull @puddleworks/capture@2026.11.04.1\n- swamp extension list --repo-dir . --json\n- swamp behavior get capture --json\n- swamp behavior type describe @puddleworks/capture/requests --json\n- git status --short\n- curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3002\n- swamp extension list --repo-dir ~/dev/puddleworks-desk --json\n- swamp extension outdated --json\n- swamp extension update --check --repo-dir ~/dev/builder-workbench --json\n- swamp extension pull swamp-extension-checker (skipped because already current)\n- swamp extension search @puddleworks --json > /tmp/reg.json 2>/dev/null\n- gh repo list puddle-works --limit 100 --json name -q '.[].name'\n- gh api repos/puddle-works/$r/contents/$p -H \"Accept: application/vnd.github.raw\"\n- gh search code --owner puddle-works --filename upstream_extensions.json --json repository,path -q '.[] | \"\\(.repository.nameWithOwner) \\(.path)\"'\n- swamp model get swamp-extension-checker-model --json | python3 -c \"import json,sys;d=json.load(sys.stdin);print(d['typeVersion'],d['currentTypeVersion'],d['staleness'])\"\n- swamp behavior run swamp-extension-checker-model run --input repo=puddle-works/puddleworks-desk\n- swamp model search --json\n- grep -c '^## Driving Stagecraft' .claude/skills/factory-build/SKILL.md",
+    "url": "http://127.0.0.1:3002/requests/f5c4d108-1973-4a71-a481-9e5839ad0189"
+  },
+  "specification": {
+    "version": 1,
+    "problemStatement": "I check by hand, repo by repo, whether the swamp extensions installed in my swamp repos (the desk, builder-workbench and others) are behind the registry, using swamp extension list, outdated and update --check. With several repos it is easy to miss one, and nothing records what was behind when.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/extension-drift, that for each swamp repo in a list set once lists every installed extension with its installed and latest registry version, and marks the ones behind. A recipe answers \"which extensions are out of date\" without calling a model.",
+    "scope": {
+      "in": [
+        "A list of swamp repo directories, set once as a setting, defaulting to ~/dev/puddleworks-desk and ~/dev/builder-workbench",
+        "Per repo: each installed extension, its installed version, the registry's latest version, and whether it is behind",
+        "Repos that are missing or not swamp repos are listed as not checked, with why",
+        "One record per run, so later runs can be compared"
+      ],
+      "out": [
+        "Pulling, updating or removing any extension",
+        "Deprecations, renames and upgrade PRs (a separate request)",
+        "The swamp binary's own version"
+      ]
+    },
+    "constraints": [
+      "Read-only: never pulls or updates an extension",
+      "Answered without calling any model",
+      "Uses swamp's own extension commands, not its .swamp files"
+    ],
+    "assumptions": [
+      "swamp is signed in, so the registry can be read"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"which extensions are out of date\", it lists, per configured repo, each extension that is behind with installed and latest versions"
+      },
+      {
+        "id": "AC2",
+        "text": "Extensions that are current are counted per repo but not listed one by one"
+      },
+      {
+        "id": "AC3",
+        "text": "A configured directory that is not a swamp repo is reported as not checked, with why, and the others are still checked"
+      },
+      {
+        "id": "AC4",
+        "text": "When nothing is behind, the answer is \"Every installed extension is up to date.\""
+      },
+      {
+        "id": "AC5",
+        "text": "No extension is pulled or updated, checked by comparing the installed versions before and after a run"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "which extensions are out of date",
+          "answer": "Per swamp repo, each installed extension that is behind the registry with its installed and latest versions, then how many are current, then any repo not checked and why."
+        },
+        {
+          "phrase": "extension drift",
+          "answer": "The same."
+        }
+      ],
+      "pieces": [],
+      "whenEmpty": "Every installed extension is up to date.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    }
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "owner",
+      "email": ""
+    },
+    "agreedAt": "2026-11-30T15:45:11.903Z",
+    "specHash": "0cd98df61f035713a3d477b1259dc3614cd12f659824811956a0561906c3bd0c"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "owner",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-21T11:58:57.700Z"
+}
